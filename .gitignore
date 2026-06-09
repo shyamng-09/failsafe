@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment files
+.env
+
+# Trained models
+backend/ml/models/*.pkl
+backend/ml/model.pkl
+backend/ml/scaler.pkl
+
+# Node
+node_modules/
+
+# Build files
+dist/
+build/
+
+# MacOS
+.DS_Store
