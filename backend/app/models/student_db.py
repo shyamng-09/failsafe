@@ -6,7 +6,7 @@ from app.database.schema import Base
 class StudentDB(Base):
     __tablename__ = "students"
 
-    id   = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, autoincrement=True, index=True)
     name = Column(String)
 
     # New feature set

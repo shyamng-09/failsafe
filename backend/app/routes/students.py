@@ -1,37 +1,43 @@
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database.dependencies import get_db
+from app.database.schema import RiskHistoryDB
 from app.models.student import Student, StudentResponse
 from app.models.student_db import StudentDB
-from app.database.schema import RiskHistoryDB
 from app.services.prediction_service import predict_risk_label
 
 router = APIRouter(prefix="/students", tags=["students"])
 
 
-def _attach_risk(student_db: StudentDB, db: Session = None) -> StudentDB:
+def _attach_risk(student_db: StudentDB, db: Optional[Session] = None) -> StudentDB:
+    """Compute and set risk_score/risk_label. Writes a history snapshot if db is provided and student has an id."""
     _, label, score = predict_risk_label(
-        student_db.attendance_percentage, student_db.quiz_average,
-        student_db.assignment_average, student_db.midterm_score,
-        student_db.participation_score, student_db.study_hours_per_week,
+        student_db.attendance_percentage,
+        student_db.quiz_average,
+        student_db.assignment_average,
+        student_db.midterm_score,
+        student_db.participation_score,
+        student_db.study_hours_per_week,
         student_db.previous_gpa,
     )
     student_db.risk_score = score
     student_db.risk_label = label
-    if db and student_db.id:
-        snapshot = RiskHistoryDB(
+    if db is not None and student_db.id:
+        db.add(RiskHistoryDB(
             student_id=student_db.id,
             risk_probability=score,
             risk_label=label,
             timestamp=datetime.now(timezone.utc),
-        )
-        db.add(snapshot)
+        ))
     return student_db
 
+
+# ── Collection routes (must come before /{student_id}) ───────────────────────
 
 @router.get("/", response_model=List[StudentResponse])
 def get_students(db: Session = Depends(get_db)):
@@ -50,10 +56,9 @@ def create_student(student: Student, db: Session = Depends(get_db)):
         study_hours_per_week=student.study_hours_per_week,
         previous_gpa=student.previous_gpa,
     )
-    _attach_risk(new_student)
     db.add(new_student)
-    db.flush()
-    _attach_risk(new_student, db)
+    db.flush()           # get auto-assigned id
+    _attach_risk(new_student, db)   # single call — id is now available
     db.commit()
     db.refresh(new_student)
     return new_student
@@ -63,8 +68,13 @@ def create_student(student: Student, db: Session = Depends(get_db)):
 def delete_all_students(db: Session = Depends(get_db)):
     count = db.query(StudentDB).delete()
     db.commit()
+    # Reset PostgreSQL sequence so next upload starts from ID 1
+    db.execute(text("ALTER SEQUENCE students_id_seq RESTART WITH 1"))
+    db.commit()
     return {"message": f"Deleted {count} student(s)", "count": count}
 
+
+# ── Single-item routes ────────────────────────────────────────────────────────
 
 @router.get("/{student_id}", response_model=StudentResponse)
 def get_student(student_id: int, db: Session = Depends(get_db)):

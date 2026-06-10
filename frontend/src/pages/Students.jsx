@@ -5,7 +5,6 @@ import UploadCSV from "../components/UploadCSV";
 import RiskBadge from "../components/RiskBadge";
 import { getStudents, deleteStudent, deleteAllStudents } from "../services/api";
 
-const PAGE_SIZE = 20;
 
 function getReason(s) {
   if (s.previous_gpa != null && s.previous_gpa < 2.0) return "Low GPA";
@@ -21,7 +20,6 @@ export default function Students() {
   const [loading, setLoading]           = useState(true);
   const [search, setSearch]             = useState("");
   const [filterRisk, setFilterRisk]     = useState("all");
-  const [page, setPage]                 = useState(1);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing]         = useState(false);
 
@@ -31,7 +29,6 @@ export default function Students() {
   }
 
   useEffect(reload, []);
-  useEffect(() => setPage(1), [search, filterRisk]);
 
   async function handleDeleteOne(id) {
     await deleteStudent(id);
@@ -53,9 +50,6 @@ export default function Students() {
     }
     return list;
   }, [students, search, filterRisk]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const paginated  = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <>
@@ -135,33 +129,12 @@ export default function Students() {
                   </tr>
                 </thead>
                 <tbody>
-                  {paginated.map((s) => (
+                  {filtered.map((s) => (
                     <StudentRow key={s.id} student={s} reason={getReason(s)} onDelete={handleDeleteOne} />
                   ))}
                 </tbody>
               </table>
             </div>
-
-            {totalPages > 1 && (
-              <div className="mt-3 flex items-center justify-between text-sm text-gray-500">
-                <span>
-                  {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}
-                </span>
-                <div className="flex gap-1">
-                  <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}
-                    className="rounded border px-3 py-1 disabled:opacity-40 hover:bg-gray-50">← Prev</button>
-                  {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map((n) => (
-                    <button key={n} onClick={() => setPage(n)}
-                      className={`rounded border px-3 py-1 ${page === n ? "bg-blue-600 text-white border-blue-600" : "hover:bg-gray-50"}`}>
-                      {n}
-                    </button>
-                  ))}
-                  {totalPages > 5 && <span className="px-1">…</span>}
-                  <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}
-                    className="rounded border px-3 py-1 disabled:opacity-40 hover:bg-gray-50">Next →</button>
-                </div>
-              </div>
-            )}
           </>
         )}
       </main>

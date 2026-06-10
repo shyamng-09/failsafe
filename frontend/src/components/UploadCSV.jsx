@@ -12,8 +12,10 @@ const REQUIRED_COLS = [
 ];
 
 function validateCsvColumns(text) {
-  const firstLine = text.split("\n")[0] ?? "";
-  const cols = firstLine.split(",").map((c) => c.trim().toLowerCase().replace(/"/g, ""));
+  // Strip BOM if present, take the first non-empty line
+  const clean = text.replace(/^\uFEFF/, "");
+  const firstLine = clean.split(/\r?\n/).find((l) => l.trim()) ?? "";
+  const cols = firstLine.split(",").map((c) => c.trim().toLowerCase().replace(/["\s]/g, ""));
   const missing = REQUIRED_COLS.filter((r) => !cols.includes(r));
   return missing;
 }
@@ -36,8 +38,8 @@ export default function UploadCSV({ onSuccess }) {
       return;
     }
 
-    // Client-side column pre-validation (reads first line only)
-    const preview = await file.slice(0, 512).text();
+    // Client-side column pre-validation — read enough to capture the full header line
+    const preview = await file.slice(0, 2048).text();
     const missing = validateCsvColumns(preview);
     if (missing.length > 0) {
       setIsError(true);
@@ -72,13 +74,16 @@ export default function UploadCSV({ onSuccess }) {
       <p className="mb-2 text-sm text-gray-500">
         Upload a <strong>.csv</strong> file with the following columns:
       </p>
-      <div className="mb-5 mx-auto max-w-lg flex flex-wrap justify-center gap-1">
+      <div className="mb-3 mx-auto max-w-lg flex flex-wrap justify-center gap-1">
         {REQUIRED_COLS.map((col) => (
           <code key={col} className="rounded bg-white border px-2 py-0.5 text-xs text-blue-700">
             {col}
           </code>
         ))}
       </div>
+      <p className="mb-5 text-xs text-gray-400">
+        Optional columns: <code className="bg-gray-100 px-1 rounded">id</code> (student ID from your system), <code className="bg-gray-100 px-1 rounded">name</code>
+      </p>
 
       <label
         htmlFor="csv-upload"

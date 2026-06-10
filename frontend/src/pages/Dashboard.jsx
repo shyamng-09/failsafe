@@ -7,7 +7,6 @@ import UploadCSV from "../components/UploadCSV";
 import AnalyticsCharts from "../components/AnalyticsCharts";
 import { getStudents, deleteStudent, deleteAllStudents } from "../services/api";
 
-const PAGE_SIZE = 15;
 
 export default function Dashboard() {
   const [students, setStudents]         = useState([]);
@@ -24,7 +23,6 @@ export default function Dashboard() {
   }
 
   useEffect(loadStudents, []);
-  useEffect(() => setPage(1), [search, filterRisk]);
 
   async function handleDeleteOne(id) {
     await deleteStudent(id);
@@ -50,9 +48,6 @@ export default function Dashboard() {
     }
     return list;
   }, [students, search, filterRisk]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const paginated  = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   // Derive a simple "reason" label for each student
   function getReason(s) {
@@ -183,7 +178,7 @@ export default function Dashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {paginated.map((s) => (
+                  {filtered.map((s) => (
                     <StudentRow
                       key={s.id}
                       student={s}
@@ -194,28 +189,6 @@ export default function Dashboard() {
                 </tbody>
               </table>
             </div>
-
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between text-sm text-gray-500">
-                <span>
-                  Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}
-                </span>
-                <div className="flex gap-1">
-                  <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}
-                    className="rounded border px-3 py-1 disabled:opacity-40 hover:bg-gray-50">← Prev</button>
-                  {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map((n) => (
-                    <button key={n} onClick={() => setPage(n)}
-                      className={`rounded border px-3 py-1 ${page === n ? "bg-blue-600 text-white border-blue-600" : "hover:bg-gray-50"}`}>
-                      {n}
-                    </button>
-                  ))}
-                  {totalPages > 5 && <span className="px-1 text-gray-400">…</span>}
-                  <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}
-                    className="rounded border px-3 py-1 disabled:opacity-40 hover:bg-gray-50">Next →</button>
-                </div>
-              </div>
-            )}
           </>
         )}
 
